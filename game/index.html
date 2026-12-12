@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lantern Labyrinth — Chart the Dark, Find the Dawn Door</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070a14; }
+  body { display: grid; place-items: center; }
+  #game { display: block; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; touch-action: none; cursor: pointer; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" aria-label="Lantern Labyrinth: explore a foggy maze with a lantern, chart the map as you go, gather keys and gems, dodge sentinels, and reach the glowing Dawn Door before your oil runs out"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
