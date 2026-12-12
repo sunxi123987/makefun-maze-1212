@@ -20,14 +20,20 @@ counted**: clock, steps, gems, keys, hearts, score and lantern oil
 all tick in the open.
 
 - **Walk** with `WASD` / arrow keys, or **click** a charted corridor
-  and pathfind there. `P` pause · `R` restart · `M` mute.
+  and pathfind there. Your golden footprint trail marks where you have
+  been. `P` pause · `R` restart · `M` mute.
+- **Flares (F)** — burn one to chart a wide circle and stun nearby
+  sentinels, or walk into a **cracked wall** to blast it into a
+  shortcut corridor. Flare sticks hide in the dark; you start with 3.
+- **Twin portals** fold the labyrinth: step into the cyan ring and
+  wake at the rose one, deep in the far half. Bold, or foolish.
 - **Keys open matching gates** — Sun, Tide and Rose. The Dawn Door
   stays sealed until every key of the depth is in your satchel.
 - **Oil burns down** and your light shrinks with it. Wrong turns cost
   oil and steps; oil flasks refill the lantern.
-- **Sentinels** patrol the dark and hunt your light. Caught, you lose
-  a heart and wake at your last key. Spike traps rise and sink on a
-  rhythm — cross as they sink.
+- **Sentinels** patrol the dark and hunt your light — watch their
+  red vision cones. Caught, you lose a heart and wake at your last
+  key. Spike traps rise and sink on a rhythm — cross as they sink.
 - **Dead ends** hide gems (+100), treasure chests (+250), hearts and
   the keys themselves… and sometimes teeth.
 - Five depths, each bigger, darker and better guarded, each with its

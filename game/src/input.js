@@ -18,7 +18,8 @@ export class InputRig {
       if (KEY_DIRS[event.code]) {
         event.preventDefault();
         if (!this.held.includes(event.code)) this.held.push(event.code);
-      } else if (event.code === 'KeyP' || event.code === 'Escape') handlers.onPauseKey();
+      } else if (event.code === 'KeyF') handlers.onFlareKey();
+      else if (event.code === 'KeyP' || event.code === 'Escape') handlers.onPauseKey();
       else if (event.code === 'KeyR') handlers.onRestartKey();
       else if (event.code === 'KeyM') handlers.onMuteKey();
       else if (event.code === 'Enter' || event.code === 'Space') handlers.onConfirmKey();

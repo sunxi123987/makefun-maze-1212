@@ -55,9 +55,10 @@ export function drawTopBar(ctx, state) {
     ['👣 STEPS', String(state.steps), '#ffffff'],
     ['◆ GEMS', `${state.gemsCollected}/${gemsTotal}`, '#57e6c9'],
     ['🗝 KEYS', `${state.keysCollected}/${keysTotal}`, '#ffd34d'],
+    ['✦ FLARES', String(state.flares ?? 0), '#fff3c4'],
     ['★ SCORE', String(state.score), '#ffe9a8'],
   ];
-  let x = 566;
+  let x = 532;
   for (const [label, value, ink] of items) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#93a4c9';
@@ -66,14 +67,14 @@ export function drawTopBar(ctx, state) {
     ctx.fillStyle = ink;
     ctx.font = '800 24px Georgia, serif';
     ctx.fillText(value, x + 46, 48);
-    x += 100;
+    x += 94;
   }
   // hearts
   ctx.textAlign = 'left';
   ctx.font = '21px Georgia, serif';
   for (let i = 0; i < state.maxHearts; i++) {
     ctx.fillStyle = i < state.hearts ? '#ff5d73' : 'rgba(255,93,115,0.22)';
-    ctx.fillText('♥', 1072 + i * 25, 40);
+    ctx.fillText('♥', 1104 + i * 23, 40);
   }
   drawButton(ctx, state, 1196, 18, 60, 42, 'mute', state.sound.muted ? '🔇' : '🔊', { small: true });
 }
@@ -139,25 +140,25 @@ export function drawSidePanel(ctx, state) {
   ctx.textAlign = 'left';
   ctx.font = '600 13.5px Georgia, serif';
   const legend = [
-    ['★', '#ffd34d', 'Dawn Door (exit)      ', '🗝', '#ffd34d', 'key opens its gate'],
-    ['◆', '#57e6c9', 'gem +100 pts           ', '🪔', '#ffb35c', 'oil refills lantern'],
-    ['👁', '#ff4757', 'sentinel — avoid!      ', '⚠', '#e8ecf4', 'spikes rise & fall'],
+    ['★', '#ffd34d', 'Dawn Door (exit)', '🗝', '#ffd34d', 'key opens gate'],
+    ['◆', '#57e6c9', 'gem +100 pts', '🌀', '#4dd8ff', 'twin portals'],
+    ['👁', '#ff4757', 'sentinel — avoid!', '✦', '#fff3c4', 'F: flare / blast'],
   ];
   legend.forEach((row, i) => {
     const ry = gy + 20 + i * 20;
     ctx.fillStyle = row[1]; ctx.fillText(row[0], x + 14, ry);
     ctx.fillStyle = '#dbe6ff'; ctx.fillText(row[2], x + 36, ry);
-    ctx.fillStyle = row[4]; ctx.fillText(row[3], x + 196, ry);
-    ctx.fillStyle = '#dbe6ff'; ctx.fillText(row[5], x + 220, ry);
+    ctx.fillStyle = row[4]; ctx.fillText(row[3], x + 178, ry);
+    ctx.fillStyle = '#dbe6ff'; ctx.fillText(row[5], x + 202, ry);
   });
   ctx.fillStyle = '#93a4c9';
   ctx.font = 'italic 600 12.5px Georgia, serif';
-  ctx.fillText('WASD / arrows to walk · click a corridor to pathfind', x + 14, gy + 82);
+  ctx.fillText('WASD walk · click to pathfind · F flare / blast cracked walls', x + 14, gy + 82);
 
   const by = gy + 108;
-  drawButton(ctx, state, x, by, 118, 40, 'pause', state.mode === 'paused' ? '▶ RESUME' : '⏸ PAUSE', { small: true });
-  drawButton(ctx, state, x + 128, by, 118, 40, 'restart', '↻ RESTART', { small: true });
-  drawButton(ctx, state, x + 256, by, 122, 40, 'menu', '☰ DEPTHS', { small: true });
+  drawButton(ctx, state, x, by, 108, 40, 'pause', state.mode === 'paused' ? '▶ RESUME' : '⏸ PAUSE', { small: true });
+  drawButton(ctx, state, x + 116, by, 108, 40, 'restart', '↻ RESTART', { small: true });
+  drawButton(ctx, state, x + 232, by, 114, 40, 'menu', '☰ DEPTHS', { small: true });
 }
 
 export function drawBottomStrip(ctx, state) {
@@ -165,7 +166,7 @@ export function drawBottomStrip(ctx, state) {
   ctx.fillStyle = '#7e90b8';
   ctx.font = 'italic 600 13px Georgia, serif';
   const par = formatClock(state.level.parSeconds);
-  ctx.fillText(`Par ${par} for ★★★ · wrong turns burn oil and steps · dead ends hide keys, chests and teeth · P pause · R restart · M mute`, BOARD.x + 4, 692);
+  ctx.fillText(`Par ${par} for ★★★ · wrong turns burn oil · F flare charts wide & blasts cracked walls · portals fold the stone · P pause · R restart`, BOARD.x + 4, 692);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#a9bce0';
   ctx.fillText(`Depth ${state.levelIndex + 1} of ${LEVELS.length}`, BOARD.x + BOARD.w, 692);
@@ -198,10 +199,11 @@ export function drawTitleOverlay(ctx, state) {
     'Five procedurally-carved depths. Your lantern reveals the stone,',
     'the chart inks itself in as you explore, and every run is timed',
     'and counted — steps, gems, keys, oil and all.',
-    'Keys open matching gates. Sentinels hunt by lantern-light.',
+    'Keys open matching gates. Twin portals fold the stone.',
+    'Burn a flare (F) to chart wide, stun sentinels, blast cracks.',
     'Dead ends hide treasure… and teeth.',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, 640, y + 136 + i * 23));
+  lines.forEach((line, i) => ctx.fillText(line, 640, y + 130 + i * 22));
 
   ctx.fillStyle = '#ffe9a8';
   ctx.font = '800 14px Georgia, serif';

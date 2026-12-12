@@ -201,8 +201,60 @@ export function generateLabyrinth(level, rng) {
   const sentinels = [];
   for (let i = 0; i < level.sentinels; i++) {
     const spot = takeSpot((c) => (distAll.get(cellKey(c.x, c.y)) || 0) > solution.length * 0.45);
-    if (spot) sentinels.push({ x: spot.x, y: spot.y, px: spot.x, py: spot.y, tx: spot.x, ty: spot.y, wait: rng.range(0, 0.6), facing: 1 });
+    if (spot) sentinels.push({ x: spot.x, y: spot.y, px: spot.x, py: spot.y, tx: spot.x, ty: spot.y, wait: rng.range(0, 0.6), facing: 1, stun: 0, alert: false });
   }
 
-  return { cols, rows, maze, start, exit, solution, gates, keys, gems, chests, oils, hearts, spikes, torches, sentinels };
+  // Twin portals: one ring near the start's half, its mate deep in the
+  // far half — a shortcut for the bold, a trap for the careless.
+  const portals = [];
+  if (level.portals) {
+    const near = takeSpot((c) => {
+      const d = distAll.get(cellKey(c.x, c.y)) || 0;
+      return d > 5 && d < solution.length * 0.4;
+    });
+    const far = takeSpot((c) => (distAll.get(cellKey(c.x, c.y)) || 0) > solution.length * 0.62);
+    if (near && far) {
+      portals.push({ x: near.x, y: near.y, hue: '#4dd8ff', mate: 1 });
+      portals.push({ x: far.x, y: far.y, hue: '#ff7ab0', mate: 0 });
+    }
+  }
+
+  // Flare pickups: bright sticks that chart a wide circle, stun
+  // sentinels, or blast a cracked wall into a new corridor.
+  const flarePickups = [];
+  for (let i = 0; i < (level.flares || 0); i++) {
+    const spot = takeSpot((c) => (distAll.get(cellKey(c.x, c.y)) || 0) > 7);
+    if (spot) flarePickups.push({ x: spot.x, y: spot.y, taken: false });
+  }
+
+  // Cracked walls: interior walls a flare can blast open. Opening one
+  // only ever adds a passage, so the labyrinth stays solvable; the
+  // best cracks join two far-apart corridors into a real shortcut.
+  const cracked = new Map();
+  const crackCandidates = [];
+  for (const cell of maze.cells) {
+    for (const d of DIRS) {
+      if (!cell.walls[d.id]) continue;
+      const next = maze.at(cell.x + d.dx, cell.y + d.dy);
+      if (!next) continue;
+      const key = edgeKey(cell.x, cell.y, d.id);
+      if (gates.has(key)) continue;
+      const da = distAll.get(cellKey(cell.x, cell.y)) || 0;
+      const db = distAll.get(cellKey(next.x, next.y)) || 0;
+      crackCandidates.push({ key, x: cell.x, y: cell.y, dir: d.id, gain: Math.abs(da - db) });
+    }
+  }
+  crackCandidates.sort((a, b) => b.gain - a.gain);
+  for (const cand of crackCandidates) {
+    if (cracked.size >= (level.cracks || 0)) break;
+    if (cand.gain < 6) break;
+    // keep cracks spread out, not clustered on one wall run
+    let crowded = false;
+    for (const placed of cracked.values()) {
+      if (Math.abs(placed.x - cand.x) + Math.abs(placed.y - cand.y) < 5) { crowded = true; break; }
+    }
+    if (!crowded) cracked.set(cand.key, { x: cand.x, y: cand.y, dir: cand.dir, open: false });
+  }
+
+  return { cols, rows, maze, start, exit, solution, gates, keys, gems, chests, oils, hearts, spikes, torches, sentinels, portals, flarePickups, cracked };
 }

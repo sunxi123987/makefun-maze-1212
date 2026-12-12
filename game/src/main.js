@@ -1,7 +1,9 @@
 // Lantern Labyrinth — a cartographer, a lantern, five foggy depths.
-// Walk with WASD/arrows or click a corridor to pathfind. The chart fills
-// as you explore; keys open matching gates; oil burns down; sentinels
-// hunt your light. Reach the Dawn Door with every key to escape a depth.
+// Walk with WASD/arrows or click a corridor to pathfind; your golden
+// trail marks the way back. The chart fills as you explore; keys open
+// matching gates; twin portals fold the stone; flares (F) chart wide,
+// stun sentinels and blast cracked walls; oil burns down while
+// sentinels hunt your light. Reach the Dawn Door with every key.
 
 import { makeRng, clamp, cellKey } from './rng.js';
 import { LEVELS, DIFFICULTIES } from './levels.js';
@@ -28,6 +30,7 @@ class LanternLabyrinth {
       message: null, shake: 0, flashRed: 0, pathQueue: [],
     };
     this.input = new InputRig(canvas, this.state, {
+      onFlareKey: () => this.throwFlare(),
       onPauseKey: () => this.togglePause(),
       onRestartKey: () => { if (this.state.mode !== 'title') this.startRun(this.state.levelIndex, this.state.difficulty, this.state.seedWord); },
       onMuteKey: () => this.toggleMute(),
@@ -79,6 +82,11 @@ class LanternLabyrinth {
     s.score = 0;
     s.exploredPct = 0;
     s.pathQueue = [];
+    s.trail = [{ x: s.lab.start.x, y: s.lab.start.y }];
+    s.popups = [];
+    s.flares = 3;
+    s.flareFx = null;
+    s.portalCooldown = false;
     s.message = null;
     s.shake = 0;
     s.flashRed = 0;
@@ -121,6 +129,39 @@ class LanternLabyrinth {
 
   toast(text, color = '#ffd34d', seconds = 2.6) {
     this.state.message = { text, color, until: this.state.clock + seconds };
+  }
+
+  popup(x, y, text, color = '#ffe9a8') {
+    this.state.popups.push({ x, y, text, color, age: 0 });
+    if (this.state.popups.length > 14) this.state.popups.shift();
+  }
+
+  // F: burn a flare — chart a wide circle, stun nearby sentinels.
+  // (Walking into a cracked wall spends the flare on blasting it.)
+  throwFlare() {
+    const s = this.state;
+    if (s.mode !== 'playing') return;
+    s.sound.wake();
+    if (s.flares <= 0) {
+      this.toast('✦ No flares left — dead ends hide more.', '#93a4c9', 2.2);
+      return;
+    }
+    s.flares--;
+    s.flareFx = { x: s.player.px, y: s.player.py, age: 0 };
+    this.revealAround(s.player.x, s.player.y, 5.5);
+    let stunned = 0;
+    for (const sentinel of s.lab.sentinels) {
+      if (Math.hypot(sentinel.px - s.player.px, sentinel.py - s.player.py) <= 4.5) {
+        sentinel.stun = 2.4; sentinel.alert = false; stunned++;
+      }
+    }
+    const geo = boardGeometry(s.lab);
+    const here = cellCenter(geo, s.player.px, s.player.py);
+    s.particles.ring(here.px, here.py, '#fff3c4');
+    s.particles.burst(here.px, here.py, { count: 40, color: '#ffd97a', speed: 170, life: 0.9 });
+    s.sound.flare();
+    this.toast(stunned ? `✦ Flare! The chart blooms — ${stunned} sentinel(s) stunned.` : '✦ Flare! The chart blooms wide.', '#fff3c4', 2.4);
+    this.refreshDerived();
   }
 
   // ---- staging helpers (also handy for debugging) ----------------------
@@ -201,6 +242,20 @@ class LanternLabyrinth {
     const spot = s.lab.solution[clamp(idx + cellsAway, 0, s.lab.solution.length - 1)] || s.player;
     Object.assign(sentinel, { x: spot.x, y: spot.y, px: spot.x, py: spot.y, tx: spot.x, ty: spot.y, alert: cellsAway <= 3 });
     this.revealAround(spot.x, spot.y, 1);
+  }
+
+  seedTrailAlongSolution(fraction) {
+    const s = this.state;
+    let upto = Math.floor(s.lab.solution.length * fraction);
+    const atPlayer = s.lab.solution.findIndex((c) => c.x === s.player.x && c.y === s.player.y);
+    if (atPlayer >= 0) upto = atPlayer;
+    s.trail = s.lab.solution.slice(0, upto + 1).map((c) => ({ x: c.x, y: c.y }));
+  }
+
+  stageFlareFx() {
+    const s = this.state;
+    s.flareFx = { x: s.player.px, y: s.player.py, age: 0.32 };
+    s.flares = 2;
   }
 
   setRunStats({ elapsed, steps, oil, hearts }) {
@@ -296,6 +351,28 @@ class LanternLabyrinth {
     const d = dirById(dirId);
     if (d.dx !== 0) p.facing = d.dx;
     if (cell.walls[dirId]) {
+      const crack = s.lab.cracked.get(edgeKey(p.x, p.y, dirId));
+      if (crack && !crack.open) {
+        if (s.flares > 0) {
+          s.flares--;
+          crack.open = true;
+          cell.walls[dirId] = false;
+          const other = s.lab.maze.at(p.x + d.dx, p.y + d.dy);
+          if (other) other.walls[d.opposite] = false;
+          s.shake = 0.8;
+          s.sound.blast();
+          const geo = boardGeometry(s.lab);
+          const mid = cellCenter(geo, p.x + d.dx / 2, p.y + d.dy / 2);
+          s.particles.burst(mid.px, mid.py, { count: 46, color: '#c9a876', speed: 160, life: 0.9 });
+          this.revealAround(p.x + d.dx, p.y + d.dy, 2.5);
+          this.toast('💥 Flare blast — the cracked wall crumbles into a shortcut!', '#ffcf8a', 3);
+          this.refreshDerived();
+        } else if (s.bumpCooldown <= 0) {
+          s.sound.bump(); s.bumpCooldown = 0.4;
+          this.toast('🧱 A cracked wall — a flare (F) would blast it open.', '#ffcf8a', 2.6);
+        }
+        return false;
+      }
       if (s.bumpCooldown <= 0) { s.sound.bump(); s.bumpCooldown = 0.28; }
       return false;
     }
@@ -327,6 +404,11 @@ class LanternLabyrinth {
     const p = s.player;
     p.x = p.tx; p.y = p.ty; p.tx = null; p.ty = null;
     s.steps++;
+    const lastTrail = s.trail[s.trail.length - 1];
+    if (!lastTrail || lastTrail.x !== p.x || lastTrail.y !== p.y) {
+      s.trail.push({ x: p.x, y: p.y });
+      if (s.trail.length > 260) s.trail.shift();
+    }
     s.sound.step();
     this.revealAround(p.x, p.y, 3);
     const geo = boardGeometry(s.lab);
@@ -338,6 +420,7 @@ class LanternLabyrinth {
         s.gemsCollected++;
         s.sound.gem(s.gemsCollected % 6);
         s.particles.burst(here.px, here.py, { count: 14, color: '#57e6c9', speed: 80 });
+        this.popup(p.x, p.y, '+100', '#57e6c9');
         this.toast(`◆ Gem gathered (${s.gemsCollected}/${s.lab.gems.length}) +100`, '#57e6c9', 1.6);
       }
     }
@@ -376,6 +459,7 @@ class LanternLabyrinth {
         s.chestScore += 250;
         s.sound.chest();
         s.particles.burst(here.px, here.py, { count: 34, color: '#ffd34d', speed: 130 });
+        this.popup(p.x, p.y, '+250', '#ffd34d');
         this.toast('🎁 Treasure chest! +250', '#ffd34d', 2.6);
       }
     }
@@ -385,6 +469,33 @@ class LanternLabyrinth {
         s.sound.spike();
         this.takeDamage('⚠ Spikes! Watch their rhythm and cross as they sink.');
       }
+    }
+    for (const flare of s.lab.flarePickups) {
+      if (!flare.taken && flare.x === p.x && flare.y === p.y) {
+        flare.taken = true;
+        s.flares++;
+        s.sound.oil();
+        s.particles.burst(here.px, here.py, { count: 18, color: '#fff3c4', speed: 90 });
+        this.popup(p.x, p.y, '✦ +1 FLARE', '#fff3c4');
+        this.toast(`✦ Flare stick pocketed (${s.flares}) — press F to burn one.`, '#fff3c4', 2.4);
+      }
+    }
+    const portal = s.lab.portals.find((pt) => pt.x === p.x && pt.y === p.y);
+    if (portal && !s.portalCooldown) {
+      const mate = s.lab.portals[portal.mate];
+      s.portalCooldown = true;
+      s.pathQueue = [];
+      s.particles.ring(here.px, here.py, portal.hue);
+      Object.assign(p, { x: mate.x, y: mate.y, px: mate.x, py: mate.y, tx: null, ty: null });
+      s.trail.push({ x: mate.x, y: mate.y });
+      const there = cellCenter(geo, mate.x, mate.y);
+      s.particles.ring(there.px, there.py, mate.hue);
+      s.particles.burst(there.px, there.py, { count: 30, color: mate.hue, speed: 120 });
+      s.sound.portal();
+      this.revealAround(mate.x, mate.y, 3.5);
+      this.toast('🌀 The twin portal folds the labyrinth — where are you now?', mate.hue, 2.8);
+    } else if (!portal) {
+      s.portalCooldown = false;
     }
     if (p.x === s.lab.exit.x && p.y === s.lab.exit.y) {
       if (s.keysCollected >= s.lab.keys.length) this.finishWin();
@@ -465,6 +576,7 @@ class LanternLabyrinth {
     const diff = DIFFICULTIES[s.difficulty];
     const allKeys = new Set(s.lab.keys.map((k) => k.color.id));
     for (const sentinel of s.lab.sentinels) {
+      if (sentinel.stun > 0) { sentinel.stun -= dt; continue; }
       const dx = sentinel.tx - sentinel.px;
       const dy = sentinel.ty - sentinel.py;
       const dist = Math.hypot(dx, dy);
@@ -515,6 +627,9 @@ class LanternLabyrinth {
     s.bumpCooldown = Math.max(0, s.bumpCooldown - dt);
     s.sentinelWarnCooldown = Math.max(0, s.sentinelWarnCooldown - dt);
     s.particles.update(dt);
+    for (const pop of s.popups) pop.age += dt;
+    s.popups = s.popups.filter((pop) => pop.age < 1.15);
+    if (s.flareFx) { s.flareFx.age += dt; if (s.flareFx.age > 0.9) s.flareFx = null; }
     if (s.mode === 'playing') {
       s.elapsed += dt;
       s.oil -= dt * DIFFICULTIES[s.difficulty].oilDrain;

@@ -66,6 +66,9 @@ export class SoundBank {
   win() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.55, 'triangle', 0.17, null, i * 0.11)); }
   lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.6, 'triangle', 0.15, null, i * 0.16)); }
   click() { this.tone(740, 0.07, 'triangle', 0.08); }
+  flare() { this.noise(0.45, 0.14, 3200); this.tone(1180, 0.5, 'sine', 0.12, 2400); }
+  blast() { this.noise(0.55, 0.26, 420); this.tone(64, 0.6, 'triangle', 0.24, 38); this.noise(0.3, 0.1, 1800, 0.05); }
+  portal() { this.tone(440, 0.45, 'sine', 0.14, 1320); this.tone(880, 0.4, 'sine', 0.09, 1760, 0.07); }
 
   startDrone() {
     if (!this.ctx || this.droneNodes) return;

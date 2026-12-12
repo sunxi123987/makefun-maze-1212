@@ -16,7 +16,7 @@ export function drawMinimap(ctx, state, x, y, w, h) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffe9a8';
   ctx.font = '700 15px Georgia, serif';
-  ctx.fillText('✦ THE CHART — fills as you explore', x + 14, y + 19);
+  ctx.fillText('✦ THE CHART — fills as you go', x + 14, y + 19);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#9fe8d8';
   ctx.font = '800 17px Georgia, serif';
@@ -63,6 +63,16 @@ export function drawMinimap(ctx, state, x, y, w, h) {
   }
   for (const gem of lab.gems) if (!gem.taken && explored.has(cellKey(gem.x, gem.y))) dot(gem.x, gem.y, 2.4, '#57e6c9');
   for (const key of lab.keys) if (!key.taken && explored.has(cellKey(key.x, key.y))) dot(key.x, key.y, 3.6, key.color.ink);
+  for (const portal of lab.portals) {
+    if (explored.has(cellKey(portal.x, portal.y))) {
+      dot(portal.x, portal.y, 4.2, portal.hue);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(mapX + (portal.x + 0.5) * cw, mapY + (portal.y + 0.5) * ch, 4.2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
   for (const s of lab.sentinels) {
     if (explored.has(cellKey(Math.round(s.px), Math.round(s.py)))) dot(s.px, s.py, 3.4, '#ff4757');
   }
